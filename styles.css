@@ -723,6 +723,73 @@ select:focus {
   display: none !important;
 }
 
+/* Blindfold Trainer */
+.board-wrap.blindfold-hidden .pieces-layer,
+.board-wrap.blindfold-hidden .board-arrows {
+  opacity: 0;
+}
+.board-wrap.blindfold-hidden .square.last-move.light { background: var(--sq-light); }
+.board-wrap.blindfold-hidden .square.last-move.dark { background: var(--sq-dark); }
+.board-wrap.blindfold-no-coords .coord { display: none; }
+.board-wrap.blindfold-hidden .square { cursor: pointer; }
+.square:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  z-index: 6;
+}
+
+.blindfold-panel {
+  margin-left: 36px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.blindfold-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.blindfold-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.blindfold-tabs .tool-btn { height: 30px; font-size: 12.5px; }
+.blindfold-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.blindfold-prompt {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 20px;
+}
+.blindfold-prompt .ok { color: var(--accent); }
+.blindfold-prompt .warn { color: var(--swing-high); }
+.blindfold-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.blindfold-actions .tool-btn { height: 30px; font-size: 12.5px; }
+.blindfold-coords {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  cursor: pointer;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   :root {
@@ -740,4 +807,7 @@ select:focus {
   .toolbar, .status-bar {
     padding-left: 36px;
   }
+  .toolbar { flex-wrap: wrap; }
+  .blindfold-panel { margin-left: 36px; width: var(--board-size); max-width: calc(100vw - 56px); }
+  .blindfold-coords { margin-left: 0; }
 }

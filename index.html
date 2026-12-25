@@ -77,8 +77,28 @@
           <button id="btnFlip" class="tool-btn" type="button" title="Flip board">Flip</button>
           <button id="btnPawns" class="tool-btn toggle-btn" type="button" title="Dim non-pawn pieces (Shift+click to hide them)">Pawns</button>
           <button id="btnGuess" class="tool-btn toggle-btn" type="button" title="Test yourself by playing the next move on the board">Guess Move</button>
+          <button id="btnBlindfold" class="tool-btn toggle-btn" type="button" title="Blindfold Trainer: hide the pieces and train board visualisation" aria-pressed="false">Blindfold</button>
         </div>
       </div>
+
+      <section class="blindfold-panel hidden" id="blindfoldPanel" aria-label="Blindfold Trainer">
+        <div class="blindfold-head">
+          <div class="blindfold-tabs" role="group" aria-label="Blindfold drill">
+            <button id="bfTabSquare" class="tool-btn toggle-btn active" type="button">Square Sense</button>
+            <button id="bfTabReplay" class="tool-btn toggle-btn" type="button">Replay the Line</button>
+          </div>
+          <span class="blindfold-score" id="bfScore" title="Score · correct/total · streak (best)">0 pts</span>
+        </div>
+        <p class="blindfold-prompt" id="bfPrompt" aria-live="polite"></p>
+        <div class="blindfold-actions">
+          <button id="bfPrimary" class="tool-btn" type="button">New question</button>
+          <button id="bfPeek" class="tool-btn" type="button" title="Show the pieces briefly (−2 pts)">Peek −2</button>
+          <button id="bfReveal" class="tool-btn" type="button">Reveal</button>
+          <label class="blindfold-coords">
+            <input type="checkbox" id="bfHideCoords" /> Hide coordinates
+          </label>
+        </div>
+      </section>
 
       <div class="status-bar" id="statusBar">
         <span id="statusText">Use ◀ / ▶ or arrow keys to step through moves.</span>
@@ -120,6 +140,7 @@
 
   <script src="vendor/chess.min.js"></script>
   <script src="board.js"></script>
+  <script src="blindfold-logic.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

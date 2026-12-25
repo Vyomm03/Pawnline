@@ -30,6 +30,16 @@
     btnFlip: document.getElementById("btnFlip"),
     btnPawns: document.getElementById("btnPawns"),
     btnGuess: document.getElementById("btnGuess"),
+    btnBlindfold: document.getElementById("btnBlindfold"),
+    blindfoldPanel: document.getElementById("blindfoldPanel"),
+    bfTabSquare: document.getElementById("bfTabSquare"),
+    bfTabReplay: document.getElementById("bfTabReplay"),
+    bfScore: document.getElementById("bfScore"),
+    bfPrompt: document.getElementById("bfPrompt"),
+    bfPrimary: document.getElementById("bfPrimary"),
+    bfPeek: document.getElementById("bfPeek"),
+    bfReveal: document.getElementById("bfReveal"),
+    bfHideCoords: document.getElementById("bfHideCoords"),
 
     statusText: document.getElementById("statusText"),
     guessStats: document.getElementById("guessStats"),
@@ -70,6 +80,22 @@
     revealedWrongPly: null,
     autoTimer: null,
     pendingPromo: null, // { from, to, color }
+
+    // Blindfold Trainer
+    blindfold: {
+      on: false,
+      drill: "square", // "square" | "replay"
+      question: null, // active quiz {kind, prompt, answers, revealSq, advanceAfter}
+      answered: false,
+      revealed: false,
+      peeking: false,
+      internalNav: false,
+      timer: null,
+      peekTimer: null,
+      replayActive: false,
+      replayDone: false,
+      stats: { score: 0, correct: 0, total: 0, streak: 0, bestStreak: 0, peeks: 0 },
+    },
   };
 
   // chess.js instance representing current position
@@ -375,9 +401,14 @@
     renderCommentary();
     updateNavButtons();
     updateStatusPrompt();
+    onBlindfoldPositionChange();
   }
 
   function stepForward() {
+    if (state.blindfold.on && state.blindfold.drill === "replay") {
+      if (state.blindfold.replayDone) startReplay(); else nextReplay();
+      return;
+    }
     if (state.guessMode) {
       // Allow manually revealing / stepping past if stuck at end or after wrong reveal
       if (state.ply < state.lineNodes.length - 1 && !isUserTurnToGuess()) {
@@ -479,7 +510,9 @@
         td.className = "move-cell";
         if (plyIdx < nodes.length) {
           const nd = nodes[plyIdx];
-          const hideInGuess = state.guessMode && plyIdx > state.ply;
+          const hideInGuess =
+            (state.guessMode || (state.blindfold.on && state.blindfold.replayActive && !state.blindfold.revealed)) &&
+            plyIdx > state.ply;
           if (hideInGuess) {
             td.classList.add("hidden-move");
             td.textContent = "•••";
@@ -626,6 +659,10 @@
   }
 
   function handleSquareClick(sq) {
+    if (state.blindfold.on) {
+      answerBlindfold(sq);
+      return;
+    }
     if (!state.guessMode || state.awaitingNext) return;
     if (!isUserTurnToGuess()) return;
 
@@ -756,6 +793,273 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Blindfold Trainer (Square Sense + Replay the Line)
+  // ---------------------------------------------------------------------------
+  const BF = window.PawnlineBlindfoldLogic;
+
+  function loadBlindfoldStats() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("pawnline-blindfold-v1") || "null");
+      if (saved && typeof saved.score === "number") state.blindfold.stats = saved;
+    } catch (e) { /* fresh stats */ }
+    renderBlindfoldScore();
+  }
+
+  function saveBlindfoldStats() {
+    try { localStorage.setItem("pawnline-blindfold-v1", JSON.stringify(state.blindfold.stats)); } catch (e) {}
+    renderBlindfoldScore();
+  }
+
+  function renderBlindfoldScore() {
+    const s = state.blindfold.stats;
+    els.bfScore.textContent =
+      `${s.score} pts · ${s.correct}/${s.total} · streak ${s.streak} (best ${s.bestStreak})`;
+  }
+
+  function bfPrompt(html) { els.bfPrompt.innerHTML = html; }
+
+  function applyBlindfoldVisibility() {
+    const bf = state.blindfold;
+    const hide = bf.on && !bf.revealed && !bf.peeking;
+    els.boardWrap.classList.toggle("blindfold-hidden", hide);
+    els.boardWrap.classList.toggle("blindfold-no-coords", bf.on && els.bfHideCoords.checked);
+    els.evalBar.style.opacity = hide ? "0.25" : "";
+  }
+
+  function clearBlindfoldTimer() {
+    if (state.blindfold.timer) { clearTimeout(state.blindfold.timer); state.blindfold.timer = null; }
+  }
+
+  function setBlindfold(on) {
+    const bf = state.blindfold;
+    clearBlindfoldTimer();
+    bf.on = on;
+    bf.question = null;
+    bf.answered = false;
+    bf.revealed = false;
+    bf.peeking = false;
+    bf.replayActive = false;
+    bf.replayDone = false;
+    els.btnBlindfold.classList.toggle("active", on);
+    els.btnBlindfold.setAttribute("aria-pressed", String(on));
+    els.blindfoldPanel.classList.toggle("hidden", !on);
+    boardView.clearFlash();
+    boardView.clearSelection();
+    if (on && state.guessMode) {
+      state.guessMode = false;
+      els.btnGuess.classList.remove("active");
+      clearPendingTimers();
+    }
+    applyBlindfoldVisibility();
+    renderMoveList();
+    updateStatusPrompt();
+    if (on) startBlindfoldDrill(bf.drill);
+  }
+
+  function startBlindfoldDrill(drill) {
+    const bf = state.blindfold;
+    clearBlindfoldTimer();
+    bf.drill = drill;
+    bf.question = null;
+    bf.answered = false;
+    bf.revealed = false;
+    bf.replayActive = false;
+    bf.replayDone = false;
+    els.bfTabSquare.classList.toggle("active", drill === "square");
+    els.bfTabReplay.classList.toggle("active", drill === "replay");
+    applyBlindfoldVisibility();
+    renderMoveList();
+    if (drill === "square") {
+      els.bfPrimary.textContent = "New question";
+      newSquareQuestion();
+    } else {
+      els.bfPrimary.textContent = "Start replay";
+      bfPrompt("Replay this line blind, move by move. Press <strong>Start replay</strong>.");
+    }
+  }
+
+  function newSquareQuestion() {
+    const bf = state.blindfold;
+    if (!bf.on || bf.drill !== "square") return;
+    clearBlindfoldTimer();
+    bf.revealed = false;
+    bf.answered = false;
+    boardView.clearFlash();
+    bf.question = BF.makeSquareSenseQuestion(chess.board(), {
+      preferColor: state.opening && state.opening.color === "black" ? "b" : "w",
+    });
+    bfPrompt(bf.question.prompt);
+    els.bfPrimary.textContent = "New question";
+    applyBlindfoldVisibility();
+  }
+
+  function answerBlindfold(sq) {
+    const bf = state.blindfold;
+    if (!bf.question || bf.answered) return;
+    const q = bf.question;
+    const correct = BF.checkAnswer(q, sq);
+    bf.answered = true;
+    bf.stats = BF.scoreAnswer(bf.stats, correct);
+    saveBlindfoldStats();
+    boardView.setFlash(correct ? [sq] : [sq, q.revealSq], correct ? "correct-flash" : "wrong-flash");
+    const answerTxt = q.answers.length > 1 && q.kind === "diagonal"
+      ? `e.g. ${q.revealSq}` : q.answers.join(" or ");
+    bfPrompt(correct
+      ? `<span class="ok">Correct — ${sq}.</span> ${q.advanceAfter ? "" : "Next question coming up…"}`
+      : `<span class="warn">Not ${sq} — answer: ${answerTxt}.</span>`);
+    if (q.advanceAfter) {
+      bf.timer = setTimeout(() => { bf.timer = null; advanceReplay(); }, 900);
+    } else if (bf.drill === "square") {
+      bf.timer = setTimeout(newSquareQuestion, 1400);
+    } else {
+      els.bfPrimary.textContent = "Next move";
+    }
+  }
+
+  // Replay the Line ------------------------------------------------------------
+  function startReplay() {
+    const bf = state.blindfold;
+    clearBlindfoldTimer();
+    bf.replayActive = true;
+    bf.replayDone = false;
+    bf.revealed = false;
+    bf.question = null;
+    bf.answered = false;
+    bf.internalNav = true;
+    goToPly(0, false);
+    bf.internalNav = false;
+    applyBlindfoldVisibility();
+    renderMoveList();
+    els.bfPrimary.textContent = "Next move";
+    bfPrompt("Starting position. Hold it in your head, then press <strong>Next move</strong>.");
+  }
+
+  function moveLabel(ply) {
+    const nd = state.lineNodes[ply];
+    const num = Math.ceil(ply / 2);
+    return (ply % 2 === 1 ? `${num}. ` : `${num}... `) + nd.m;
+  }
+
+  function nextReplay() {
+    const bf = state.blindfold;
+    if (!bf.replayActive) { startReplay(); return; }
+    if (bf.question && !bf.answered) return; // answer the quiz first
+    if (state.ply >= state.lineNodes.length - 1) { finishReplay(); return; }
+    const nextPly = state.ply + 1;
+    // Every 4th ply: guess the destination square before the move is shown.
+    if (nextPly % 4 === 0) {
+      const nd = state.lineNodes[nextPly];
+      bf.answered = false;
+      bf.question = {
+        kind: "guess-next",
+        answers: [nd.u.slice(2, 4)],
+        revealSq: nd.u.slice(2, 4),
+        advanceAfter: true,
+      };
+      bfPrompt(`Guess the next square: ${nextPly % 2 === 1 ? "White" : "Black"} to move — click where the move lands.`);
+      els.bfPrimary.textContent = "Answer on the board…";
+      return;
+    }
+    advanceReplay();
+  }
+
+  function advanceReplay() {
+    const bf = state.blindfold;
+    bf.revealed = false;
+    bf.question = null;
+    bf.answered = false;
+    bf.internalNav = true;
+    goToPly(state.ply + 1, false);
+    bf.internalNav = false;
+    boardView.clearFlash();
+    applyBlindfoldVisibility();
+    if (state.ply >= state.lineNodes.length - 1) { finishReplay(); return; }
+    els.bfPrimary.textContent = "Next move";
+    // Periodic locate quiz (offset from the guess-next checkpoints).
+    if (state.ply >= 6 && state.ply % 4 === 2) {
+      bf.question = BF.makeSquareSenseQuestion(chess.board(), {
+        kinds: ["locate"],
+        preferColor: state.opening && state.opening.color === "black" ? "b" : "w",
+      });
+      bfPrompt(`${moveLabel(state.ply)} played. ${bf.question.prompt}`);
+      els.bfPrimary.textContent = "Answer on the board…";
+    } else {
+      bfPrompt(`${moveLabel(state.ply)} played. Next move when ready.`);
+    }
+  }
+
+  function finishReplay() {
+    const bf = state.blindfold;
+    bf.replayDone = true;
+    bf.revealed = true;
+    bf.question = null;
+    applyBlindfoldVisibility();
+    renderMoveList();
+    els.bfPrimary.textContent = "Replay again";
+    bfPrompt(`<span class="ok">${state.ply > 0 ? moveLabel(state.ply) + " played. " : ""}Line complete — board revealed.</span> Score ${bf.stats.score} pts, streak ${bf.stats.streak}.`);
+  }
+
+  function onBlindfoldPositionChange() {
+    const bf = state.blindfold;
+    if (!bf.on || bf.internalNav) return;
+    // Manual navigation / opening or variation change: reset the drill state
+    // to match the position now on screen.
+    clearBlindfoldTimer();
+    bf.question = null;
+    bf.answered = false;
+    bf.revealed = false;
+    if (bf.drill === "replay") {
+      bf.replayActive = false;
+      bf.replayDone = false;
+      els.bfPrimary.textContent = "Start replay";
+      bfPrompt("Position changed. Press <strong>Start replay</strong> to replay this line blind.");
+      applyBlindfoldVisibility();
+      renderMoveList();
+    } else {
+      newSquareQuestion();
+    }
+  }
+
+  els.btnBlindfold.addEventListener("click", () => setBlindfold(!state.blindfold.on));
+  els.bfTabSquare.addEventListener("click", () => startBlindfoldDrill("square"));
+  els.bfTabReplay.addEventListener("click", () => startBlindfoldDrill("replay"));
+  els.bfHideCoords.addEventListener("change", applyBlindfoldVisibility);
+  els.bfPrimary.addEventListener("click", () => {
+    const bf = state.blindfold;
+    if (bf.drill === "square") { newSquareQuestion(); return; }
+    if (bf.replayDone) { startReplay(); return; }
+    nextReplay();
+  });
+  els.bfPeek.addEventListener("click", () => {
+    const bf = state.blindfold;
+    if (!bf.on || bf.revealed || bf.peeking) return;
+    bf.stats = BF.scorePeek(bf.stats);
+    saveBlindfoldStats();
+    bf.peeking = true;
+    applyBlindfoldVisibility();
+    if (bf.peekTimer) clearTimeout(bf.peekTimer);
+    bf.peekTimer = setTimeout(() => {
+      bf.peekTimer = null;
+      bf.peeking = false;
+      applyBlindfoldVisibility();
+    }, 1800);
+  });
+  els.bfReveal.addEventListener("click", () => {
+    const bf = state.blindfold;
+    bf.revealed = true;
+    if (bf.question) boardView.setFlash([bf.question.revealSq], "correct-flash");
+    applyBlindfoldVisibility();
+    renderMoveList();
+    bfPrompt(bf.question
+      ? `Revealed — answer was ${bf.question.answers.join(" or ")}.`
+      : "Revealed. Press the main button to continue blind.");
+    if (bf.drill === "square") els.bfPrimary.textContent = "New question";
+    else if (!bf.replayDone) els.bfPrimary.textContent = bf.replayActive ? "Next move" : "Start replay";
+  });
+
+  loadBlindfoldStats();
+
+  // ---------------------------------------------------------------------------
   // Event wiring
   // ---------------------------------------------------------------------------
   els.openingSelect.addEventListener("change", (e) => loadOpening(e.target.value));
@@ -805,6 +1109,7 @@
 
   els.btnGuess.addEventListener("click", () => {
     clearPendingTimers();
+    if (!state.guessMode && state.blindfold.on) setBlindfold(false);
     state.guessMode = !state.guessMode;
     els.btnGuess.classList.toggle("active", state.guessMode);
     state.selectedSq = null;
@@ -834,6 +1139,15 @@
     } else if (e.key === "End") {
       e.preventDefault();
       goToPly(state.lineNodes.length - 1, false);
+    }
+  });
+
+  // Keyboard answering: Enter/Space on a focused square clicks it.
+  els.board.addEventListener("keydown", (e) => {
+    const sq = e.target && e.target.dataset && e.target.dataset.sq;
+    if (sq && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      handleSquareClick(sq);
     }
   });
 

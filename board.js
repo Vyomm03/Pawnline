@@ -42,6 +42,7 @@
           el.dataset.sq = sq;
           el.setAttribute("role", "gridcell");
           el.setAttribute("aria-label", sq);
+          el.tabIndex = 0;
 
           // Subtle inset coordinates on left edge (ranks) and bottom edge (files)
           if (fIdx === 0) {
