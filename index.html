@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pawnline — Opening Trainer</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">♟</span>
+      <span class="brand-name">Pawnline</span>
+    </div>
+
+    <div class="selectors">
+      <label class="ctrl-group">
+        <span class="ctrl-label">Opening</span>
+        <select id="openingSelect" aria-label="Select opening"></select>
+      </label>
+
+      <label class="ctrl-group">
+        <span class="ctrl-label">Sort</span>
+        <select id="sortSelect" aria-label="Sort variations">
+          <option value="core">Core first → Chapter</option>
+          <option value="swing">Biggest eval swing</option>
+          <option value="chapter">Chapter order</option>
+        </select>
+      </label>
+
+      <label class="ctrl-group ctrl-var">
+        <span class="ctrl-label">Variation</span>
+        <select id="variationSelect" aria-label="Select variation"></select>
+      </label>
+
+      <label class="ctrl-group ctrl-start" title="Jump directly to this move number when loading a variation">
+        <span class="ctrl-label">Start move</span>
+        <select id="startMoveSelect" aria-label="Start from move"></select>
+      </label>
+    </div>
+
+    <button id="themeToggle" class="icon-btn" type="button" title="Toggle light / dark mode" aria-label="Toggle theme">
+      <span id="themeIcon">☾</span>
+    </button>
+  </header>
+
+  <main class="workspace">
+    <!-- Left / Center: Eval Bar + Board + Controls -->
+    <section class="board-column">
+      <div class="board-stage">
+        <div class="eval-bar" id="evalBar" title="Stockfish evaluation (White perspective)">
+          <div class="eval-fill" id="evalFill"></div>
+          <div class="eval-score" id="evalScore">0.00</div>
+        </div>
+
+        <div class="board-wrap" id="boardWrap">
+          <div class="board" id="board" role="grid" aria-label="Chessboard"></div>
+          <svg class="board-arrows" id="boardArrows" viewBox="0 0 800 800" aria-hidden="true"></svg>
+          <div class="pieces-layer" id="piecesLayer"></div>
+
+          <!-- Promotion chooser (shown only when needed in Guess mode) -->
+          <div class="promo-overlay hidden" id="promoOverlay">
+            <div class="promo-dialog" id="promoDialog" role="dialog" aria-label="Choose promotion piece"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="nav-controls" role="group" aria-label="Move navigation">
+          <button id="btnStart" class="tool-btn" type="button" title="Start of line (Home)">|◀</button>
+          <button id="btnBack" class="tool-btn" type="button" title="Previous move (Left arrow)">◀</button>
+          <button id="btnForward" class="tool-btn" type="button" title="Next move (Right arrow)">▶</button>
+          <button id="btnEnd" class="tool-btn" type="button" title="End of line (End)">▶|</button>
+        </div>
+
+        <div class="mode-controls">
+          <button id="btnFlip" class="tool-btn" type="button" title="Flip board">Flip</button>
+          <button id="btnPawns" class="tool-btn toggle-btn" type="button" title="Dim non-pawn pieces (Shift+click to hide them)">Pawns</button>
+          <button id="btnGuess" class="tool-btn toggle-btn" type="button" title="Test yourself by playing the next move on the board">Guess Move</button>
+        </div>
+      </div>
+
+      <div class="status-bar" id="statusBar">
+        <span id="statusText">Use ◀ / ▶ or arrow keys to step through moves.</span>
+        <span id="guessStats" class="guess-stats hidden"></span>
+      </div>
+    </section>
+
+    <!-- Right Panel: Move List + Commentary -->
+    <aside class="side-panel">
+      <div class="panel-header">
+        <div class="line-meta">
+          <span class="badge eco-badge hidden" id="ecoBadge"></span>
+          <span class="line-title" id="lineTitle">—</span>
+          <span class="badge core-badge hidden" id="coreBadge">Core</span>
+        </div>
+        <div class="line-submeta" id="lineSubmeta"></div>
+      </div>
+
+      <div class="moves-box" id="movesBox" aria-label="Move list">
+        <table class="moves-table">
+          <tbody id="movesBody"></tbody>
+        </table>
+      </div>
+
+      <div class="commentary-box">
+        <div class="commentary-header">
+          <div class="commentary-title">
+            <span id="commentMoveLabel">Opening position</span>
+            <span class="eval-pill" id="commentEvalPill">—</span>
+          </div>
+          <button id="btnOverview" class="link-btn" type="button">Overview</button>
+        </div>
+        <div class="commentary-body" id="commentaryBody">
+          Loading opening data…
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="vendor/chess.min.js"></script>
+  <script src="board.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

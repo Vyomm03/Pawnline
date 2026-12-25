@@ -1,0 +1,76 @@
+{
+  "openings": [
+    {
+      "slug": "white-english-opening",
+      "name": "English Opening",
+      "color": "white",
+      "eco": "A10",
+      "file": "data/white-english-opening.json",
+      "commonPlies": 1,
+      "coreCount": 62,
+      "totalLines": 618,
+      "maxPlies": 31,
+      "sizeKb": 743.0
+    },
+    {
+      "slug": "white-italian-game",
+      "name": "Italian Game",
+      "color": "white",
+      "eco": "C50",
+      "file": "data/white-italian-game.json",
+      "commonPlies": 5,
+      "coreCount": 15,
+      "totalLines": 149,
+      "maxPlies": 31,
+      "sizeKb": 166.6
+    },
+    {
+      "slug": "black-benko-gambit",
+      "name": "Benko Gambit",
+      "color": "black",
+      "eco": "A57",
+      "file": "data/black-benko-gambit.json",
+      "commonPlies": 6,
+      "coreCount": 18,
+      "totalLines": 175,
+      "maxPlies": 36,
+      "sizeKb": 194.9
+    },
+    {
+      "slug": "black-caro-kann-defense",
+      "name": "Caro-Kann Defense",
+      "color": "black",
+      "eco": "",
+      "file": "data/black-caro-kann-defense.json",
+      "commonPlies": 2,
+      "coreCount": 20,
+      "totalLines": 199,
+      "maxPlies": 32,
+      "sizeKb": 225.0
+    },
+    {
+      "slug": "black-french-defense",
+      "name": "French Defense",
+      "color": "black",
+      "eco": "C00",
+      "file": "data/black-french-defense.json",
+      "commonPlies": 2,
+      "coreCount": 32,
+      "totalLines": 320,
+      "maxPlies": 32,
+      "sizeKb": 356.6
+    },
+    {
+      "slug": "black-slav-defense",
+      "name": "Slav Defense",
+      "color": "black",
+      "eco": "D10",
+      "file": "data/black-slav-defense.json",
+      "commonPlies": 4,
+      "coreCount": 18,
+      "totalLines": 174,
+      "maxPlies": 34,
+      "sizeKb": 173.0
+    }
+  ]
+}
